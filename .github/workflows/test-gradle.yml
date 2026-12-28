@@ -50,7 +50,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
       with:
-        fetch-depth: 3
+        fetch-depth: 6
     - uses: actions/setup-java@v6
       with:
         distribution: 'temurin'
@@ -60,7 +60,7 @@ jobs:
         chmod +x gradlew
         T="--tests *TestDataFormatter --tests *TestExcelStyleDateFormatter --tests *TestCellFormat"
         ./gradlew :poi:test -PjdkVersion=17 $T --no-daemon
-        git checkout HEAD~2 -- poi/src/main
+        git checkout 6fa79e4~1 -- poi/src/main
         ./gradlew :poi:test -PjdkVersion=17 $T --no-daemon --continue > out.txt 2>&1 && exit 1
         grep -E "FAILED|tests completed" out.txt
         grep -E "tests completed, 4 failed" out.txt
