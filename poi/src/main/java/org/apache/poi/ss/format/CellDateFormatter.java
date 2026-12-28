@@ -42,6 +42,8 @@ public class CellDateFormatter extends CellFormatter {
     private final boolean[] monthInitials;
     private final DateFormat dateFmt;
     private final String sFmt;
+    /** The number of digits shown for the fraction of a second, 0 if it is not shown */
+    private final int fractionDigits;
 
     private static CellDateFormatter SIMPLE_DATE_FORMATTER;
 
@@ -51,6 +53,7 @@ public class CellDateFormatter extends CellFormatter {
         private boolean showAmPm;
         private final List<Boolean> monthInitials = new ArrayList<>();
         private String sFmt;
+        private int fractionDigits;
         private int mStart = -1;
         private int mLen;
         private boolean mIsMonth;
@@ -133,6 +136,7 @@ public class CellDateFormatter extends CellFormatter {
                 case '0':
                     mStart = -1;
                     int sLen = part.length();
+                    fractionDigits = sLen;
                     sFmt = "%0" + (sLen + 2) + "." + sLen + "f";
                     return part.replace('0', 'S');
 
@@ -204,6 +208,7 @@ public class CellDateFormatter extends CellFormatter {
             monthInitials[i] = partHandler.monthInitials.get(i);
         }
         sFmt = partHandler.sFmt;
+        fractionDigits = partHandler.fractionDigits;
         dateFmt = new SimpleDateFormat(descBuf.toString(), locale);
         dateFmt.setTimeZone(LocaleUtil.getUserTimeZone());
     }
@@ -220,10 +225,12 @@ public class CellDateFormatter extends CellFormatter {
             if (date == null) {
                 throw new IllegalArgumentException("value " + num + " is not a valid Excel date");
             }
-            value = date;
-        } else if (value instanceof Date date && sFmt == null) {
+            value = roundFraction(date, num.doubleValue());
+        } else if (value instanceof Date date) {
             // as for a number: if milliseconds were not requested in the format string, round the seconds
-            value = new Date(Math.round(date.getTime() / 1000.0) * 1000);
+            value = sFmt == null
+                    ? new Date(Math.round(date.getTime() / 1000.0) * 1000)
+                    : roundFraction(date, null);
         }
 
         AttributedCharacterIterator it = dateFmt.formatToCharacterIterator(value);
@@ -276,6 +283,26 @@ public class CellDateFormatter extends CellFormatter {
                 toAppendTo.append(ch);
             }
         }
+    }
+
+    /**
+     * If the format shows one or two digits of the fraction of a second, rounds the date to that many digits.
+     * This lets a rounding carry into the seconds, as in Excel (00:59.96 shown as {@code mm:ss.0} is 01:00.0).
+     *
+     * @param serial the Excel serial date that the date was converted from, {@code null} if there is none
+     */
+    private Date roundFraction(Date date, Double serial) {
+        if (fractionDigits != 1 && fractionDigits != 2) {
+            return date;
+        }
+        long unitMillis = fractionDigits == 1 ? 100 : 10;
+        long millis = date.getTime();
+        if (serial != null) {
+            // go by the serial date: 0.9496 seconds are 0.9 with one digit, although the date has 950 milliseconds
+            double millisOfSerial = serial * DateUtil.DAY_MILLISECONDS;
+            millis += Math.round(millisOfSerial / unitMillis) * unitMillis - Math.round(millisOfSerial);
+        }
+        return new Date(Math.round(millis / (double) unitMillis) * unitMillis);
     }
 
     /**
