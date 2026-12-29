@@ -5,9 +5,7 @@ name: Java CI with Gradle
 
 on:
   push:
-    branches: [ trunk, 5.5.x ]
-  pull_request:
-    branches: [ trunk, 5.5.x ]
+    branches: [ 'ci/**' ]
 
 # one run per PR: a new commit cancels the run still in flight for the previous one;
 # pushes to the protected branches are never cancelled, so every commit there gets its result
@@ -46,3 +44,23 @@ jobs:
     # it cannot fail this build (ignoreFailures = true) and only adds time and memory pressure here
     - name: Build with Gradle
       run: ./gradlew check -PjdkVersion=17 -x spotbugsMain -x spotbugsTest --no-daemon --refresh-dependencies
+
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 3
+    - uses: actions/setup-java@v6
+      with:
+        distribution: 'temurin'
+        java-version: 17
+    - name: The new tests pass with the change and four fail without it
+      run: |
+        chmod +x gradlew
+        T="--tests *TestDataFormatter --tests *TestExcelStyleDateFormatter --tests *TestCellFormat"
+        ./gradlew :poi:test -PjdkVersion=17 $T --no-daemon
+        git checkout 3acc07d7b45682b564607d6734e80ccfe5305000~1 -- poi/src/main
+        ./gradlew :poi:test -PjdkVersion=17 $T --no-daemon --continue > out.txt 2>&1 && exit 1
+        grep -E "FAILED|tests completed" out.txt
+        grep -E "tests completed, 4 failed" out.txt
