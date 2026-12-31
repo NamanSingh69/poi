@@ -49,12 +49,12 @@ public abstract class AggregateFunction extends MultiOperandNumericFunction {
             }
             double result;
             try {
-                // all other values are rounded up to the next integer
-                int k = OperandResolver.coerceDoubleToInt(Math.ceil(dn));
                 double[] ds = ValueCollector.collectValues(arg0);
-                if (k > ds.length) {
+                if (dn > ds.length) {
                     return ErrorEval.NUM_ERROR;
                 }
+                // LARGE rounds all other values up to the next integer, and SMALL rounds them down
+                int k = (int) (_isLarge ? Math.ceil(dn) : Math.floor(dn));
                 result = _isLarge ? StatsLib.kthLargest(ds, k) : StatsLib.kthSmallest(ds, k);
                 NumericFunction.checkValue(result);
             } catch (EvaluationException e) {

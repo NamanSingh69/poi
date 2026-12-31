@@ -22,8 +22,10 @@ import java.util.Arrays;
 import org.apache.poi.ss.formula.TwoDEval;
 import org.apache.poi.ss.formula.eval.AreaEval;
 import org.apache.poi.ss.formula.eval.BlankEval;
+import org.apache.poi.ss.formula.eval.BoolEval;
 import org.apache.poi.ss.formula.eval.ErrorEval;
 import org.apache.poi.ss.formula.eval.EvaluationException;
+import org.apache.poi.ss.formula.eval.MissingArgEval;
 import org.apache.poi.ss.formula.eval.NumberEval;
 import org.apache.poi.ss.formula.eval.NumericValueEval;
 import org.apache.poi.ss.formula.eval.RefEval;
@@ -72,7 +74,7 @@ public final class Sumproduct implements Function, ArrayMode {
         }
         ValueEval firstArg = args[0];
         try {
-            if(firstArg instanceof NumericValueEval) {
+            if(firstArg instanceof NumericValueEval || firstArg instanceof StringEval || firstArg instanceof ErrorEval) {
                 return evaluateSingleProduct(args);
             }
             if(firstArg instanceof RefEval) {
@@ -213,14 +215,14 @@ public final class Sumproduct implements Function, ArrayMode {
      * @param isScalarProduct {@code false} for SUMPRODUCTs over area refs.
      * @throws EvaluationException if {@code ve} represents an error value.
      * <p>
-     * Note - string values and empty cells are interpreted differently depending on
-     * {@code isScalarProduct}.  For scalar products, if any term is blank or a string, the
-     * error (#VALUE!) is raised.  For area (sum)products, if any term is blank or a string, the
-     * result is zero.
+     * Note - as in Excel, only numbers count: strings and booleans are zero, even if they could be
+     * converted to a number, and also if they are the result of a comparison.  Empty cells are
+     * interpreted differently depending on {@code isScalarProduct}.  For scalar products, the error
+     * (#VALUE!) is raised.  For area (sum)products, they are zero.
      */
     private static double getProductTerm(ValueEval ve, boolean isScalarProduct) throws EvaluationException {
 
-        if(ve instanceof BlankEval || ve == null) {
+        if(ve instanceof BlankEval || ve instanceof MissingArgEval || ve == null) {
             // TODO - shouldn't BlankEval.INSTANCE be used always instead of null?
             // null seems to occur when the blank cell is part of an area ref (but not reliably)
             if(isScalarProduct) {
@@ -232,12 +234,7 @@ public final class Sumproduct implements Function, ArrayMode {
         if(ve instanceof ErrorEval ee) {
             throw new EvaluationException(ee);
         }
-        if(ve instanceof StringEval) {
-            if(isScalarProduct) {
-                throw new EvaluationException(ErrorEval.VALUE_INVALID);
-            }
-            // Note for area SUMPRODUCTs, string values are interpreted as zero
-            // even if they would parse as valid numeric values
+        if(ve instanceof StringEval || ve instanceof BoolEval) {
             return 0;
         }
         if(ve instanceof NumericValueEval nve) {
