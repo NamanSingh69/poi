@@ -55,12 +55,12 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: 17
-    - name: The new tests pass with the change and four fail without it
+    - name: The new tests pass with the change and three fail without it
       run: |
         chmod +x gradlew
-        T="--tests *TestDataFormatter --tests *TestExcelStyleDateFormatter --tests *TestCellFormat"
+        T="--tests *TestSumproduct --tests *TestMatch --tests *TestAggregate"
         ./gradlew :poi:test -PjdkVersion=17 $T --no-daemon
-        git checkout 3acc07d7b45682b564607d6734e80ccfe5305000~1 -- poi/src/main
+        git checkout 66a1e95e8f467db58ff934bae0223f661e66ad0d -- poi/src/main
         ./gradlew :poi:test -PjdkVersion=17 $T --no-daemon --continue > out.txt 2>&1 && exit 1
         grep -E "FAILED|tests completed" out.txt
-        grep -E "tests completed, 4 failed" out.txt
+        grep -E "tests completed, 3 failed" out.txt
